@@ -1,0 +1,130 @@
+<template>
+  <div class="report">
+    <el-card>
+      <template #header><span>多班级对比实验报告</span></template>
+
+      <h3>一、实验概况</h3>
+      <el-descriptions :column="2" border>
+        <el-descriptions-item label="参与班级">HR2401 ~ HR2410（10 个班级）</el-descriptions-item>
+        <el-descriptions-item label="样本量">216 人（10 个班，每班 20~23 人）</el-descriptions-item>
+        <el-descriptions-item label="数据来源">智享杯 HR-AI 测评数据集（216 案例）</el-descriptions-item>
+        <el-descriptions-item label="分析方法">单因素 ANOVA + Cohen's d 效应量</el-descriptions-item>
+        <el-descriptions-item label="前测均值区间">80.4 ~ 84.1 分（各班基线可比）</el-descriptions-item>
+        <el-descriptions-item label="测评维度">数据敏感度、伦理判断、沟通、决策质量、AI协作</el-descriptions-item>
+      </el-descriptions>
+
+      <el-divider />
+      <h3>二、各班级综合得分对比</h3>
+      <div ref="barRef" style="width: 100%; height: 340px"></div>
+
+      <el-divider />
+      <h3>三、组间显著性检验（单因素 ANOVA）</h3>
+      <el-table :data="anova" stripe size="small">
+        <el-table-column prop="metric" label="测评指标" min-width="120" />
+        <el-table-column prop="f" label="F 统计量" width="120" />
+        <el-table-column prop="p" label="p 值" width="120" />
+        <el-table-column label="显著性(α=0.05)" width="150">
+          <template #default="{ row }">
+            <el-tag :type="row.sig ? 'success' : 'info'" effect="dark">
+              {{ row.sig ? '显著' : '不显著' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <el-divider />
+      <h3>四、班级间效应量（Cohen's d，按 |d| 降序取前 6）</h3>
+      <el-table :data="effects" stripe size="small">
+        <el-table-column prop="pair" label="班级对" min-width="160" />
+        <el-table-column prop="d" label="Cohen's d" width="120" />
+        <el-table-column label="效应量级" width="120">
+          <template #default="{ row }">
+            <el-tag :type="row.level === '大' ? 'danger' : row.level === '中' ? 'warning' : 'info'">
+              {{ row.level }}
+            </el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <el-divider />
+      <h3>五、结论与建议</h3>
+      <ol class="conclusion">
+        <li>各班<b>前测总分无显著差异</b>（F=0.962, p=0.473），组间基线可比，实验设计有效。</li>
+        <li>七个指标中仅 <b>AI 协作能力存在显著组间差异</b>（F=1.937, p=0.0485 &lt; 0.05），说明不同班级学生对 AI 工具的协同使用水平分化明显。</li>
+        <li>班级间效应量以<b>小效应为主</b>，HR2402 与 HR2410（d=-0.692）、HR2404 与 HR2410（d=-0.671）、HR2406 与 HR2410（d=-0.616）存在中效应差距，建议关注 HR2402、HR2404 的教学干预。</li>
+        <li>建议在教学中保持 AI 建议采纳率的适度区间（约 60%~70%），并强化伦理判断模块以提升 H4 相关表现。</li>
+      </ol>
+
+      <h3 style="margin-top: 16px">六、局限与展望</h3>
+      <ul class="conclusion">
+        <li>样本量有限（每班 20~23 人），部分指标的检验效能不足。</li>
+        <li>数据为单次测评截面，缺少纵向追踪，尚不能推断因果。</li>
+        <li>未来可补充前测-后测配对比较，进一步验证干预效果。</li>
+      </ul>
+    </el-card>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted, nextTick } from 'vue'
+import * as echarts from 'echarts'
+
+// 以下数据取自实际分析产出：anova_results.csv / 描述性统计.csv / effect_size.csv
+const anova = [
+  { metric: '前测总分', f: 0.962, p: 0.4725, sig: false },
+  { metric: '数据敏感度', f: 0.715, p: 0.6945, sig: false },
+  { metric: '伦理判断', f: 1.255, p: 0.2633, sig: false },
+  { metric: '沟通能力', f: 0.758, p: 0.655, sig: false },
+  { metric: '决策质量', f: 1.405, p: 0.1879, sig: false },
+  { metric: 'AI协作', f: 1.937, p: 0.0485, sig: true },
+  { metric: '综合得分', f: 1.074, p: 0.3832, sig: false }
+]
+const overall = [
+  { cls: 'HR2401', v: 4.1 }, { cls: 'HR2402', v: 4.036 }, { cls: 'HR2403', v: 4.124 },
+  { cls: 'HR2404', v: 4.005 }, { cls: 'HR2405', v: 4.114 }, { cls: 'HR2406', v: 4.065 },
+  { cls: 'HR2407', v: 4.143 }, { cls: 'HR2408', v: 4.07 }, { cls: 'HR2409', v: 4.183 },
+  { cls: 'HR2410', v: 4.23 }
+]
+const effects = [
+  { pair: 'HR2402 vs HR2410', d: -0.692, level: '中' },
+  { pair: 'HR2404 vs HR2410', d: -0.671, level: '中' },
+  { pair: 'HR2406 vs HR2410', d: -0.616, level: '中' },
+  { pair: 'HR2408 vs HR2410', d: -0.541, level: '中' },
+  { pair: 'HR2404 vs HR2409', d: -0.487, level: '小' },
+  { pair: 'HR2405 vs HR2410', d: -0.474, level: '小' }
+]
+
+const barRef = ref(null)
+onMounted(() => {
+  nextTick(() => {
+    const chart = echarts.init(barRef.value)
+    const mean = +(overall.reduce((s, o) => s + o.v, 0) / overall.length).toFixed(3)
+    chart.setOption({
+      title: { text: '各班级综合得分均值（5 分制）', left: 'center', subtext: '全体均值 ' + mean },
+      tooltip: { trigger: 'axis' },
+      grid: { left: 50, right: 30, top: 90, bottom: 40 },
+      xAxis: { type: 'category', data: overall.map((o) => o.cls) },
+      yAxis: { type: 'value', name: '综合得分', min: 3.8, max: 4.4 },
+      series: [
+        {
+          type: 'bar',
+          data: overall.map((o) => o.v),
+          itemStyle: { color: '#2E86AB' },
+          label: { show: true, position: 'top', fontSize: 10 },
+          markLine: {
+            symbol: 'none',
+            data: [{ yAxis: mean, name: '均值' }],
+            lineStyle: { color: '#FAC858', type: 'dashed' },
+            label: { formatter: '均值 ' + mean }
+          }
+        }
+      ]
+    })
+  })
+})
+</script>
+
+<style scoped>
+.report { padding: 20px; }
+.conclusion { line-height: 1.9; color: #303133; margin: 8px 0 0 18px; }
+</style>
